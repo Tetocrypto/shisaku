@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>APS Replica — Indicator Tool</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@300;400;500;700&family=Space+Grotesk:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; }
+body {
+  background: #060912;
+  color: #e5e7eb;
+  font-family: 'JetBrains Mono', ui-monospace, monospace;
+  font-size: 13px;
+  -webkit-font-smoothing: antialiased;
+}
+input:focus, select:focus, button:focus { outline: 1px solid #fb923c; outline-offset: -1px; }
+::-webkit-scrollbar { width: 6px; height: 6px; }
+::-webkit-scrollbar-track { background: #0a0e17; }
+::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 3px; }
+::-webkit-scrollbar-thumb:hover { background: #334155; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@keyframes pulse { 0%,100% { opacity: 1; } 50% { opacity: 0.5; } }
+@keyframes slideIn { from { opacity: 0; transform: translateY(-4px); } to { opacity: 1; transform: translateY(0); } }
+
+#app { width: 100%; height: 100vh; display: flex; flex-direction: column; }
+
+.header { padding: 10px 16px; border-bottom: 1px solid #1e293b; background: #0a0e17; }
+.logo { display: flex; align-items: center; gap: 8px; margin-bottom: 10px; }
+.logo-dot { width: 10px; height: 10px; border-radius: 2px; background: #fb923c; box-shadow: 0 0 12px rgba(251,146,60,0.6); animation: pulse 2s ease-in-out infinite; }
+.logo-text { font-size: 14px; font-weight: 700; color: #f1f5f9; letter-spacing: 2px; }
+.version { font-size: 9px; color: #fb923c; background: rgba(251,146,60,0.1); padding: 2px 6px; border-radius: 3px; border: 1px solid rgba(251,146,60,0.3); }
+.debug-toggle { margin-left: auto; background: transparent; border: 1px solid #334155; color: #64748b; padding: 3px 10px; border-radius: 4px; font-size: 10px; cursor: pointer; font-family: inherit; }
+.debug-toggle:hover { border-color: #475569; color: #94a3b8; }
+.debug-toggle.active { background: #1e293b; color: #fb923c; border-color: #fb923c; }
+
+.search-row { display: flex; gap: 6px; margin-bottom: 8px; }
+.chain-select { background: #111827; border: 1px solid #1e293b; color: #e5e7eb; padding: 8px 10px; border-radius: 5px; font-size: 12px; cursor: pointer; min-width: 85px; font-family: inherit; }
+.search-input { flex: 1; background: #111827; border: 1px solid #1e293b; color: #e5e7eb; padding: 8px 12px; border-radius: 5px; font-size: 11px; font-family: inherit; }
+.search-input::placeholder { color: #475569; }
+.search-btn { background: linear-gradient(135deg, #fb923c, #f97316); color: #0a0e17; border: none; padding: 8px 24px; border-radius: 5px; font-size: 11px; font-weight: 700; cursor: pointer; font-family: inherit; letter-spacing: 1px; transition: all 0.15s ease; }
+.search-btn:hover:not(:disabled) { box-shadow: 0 0 20px rgba(251,146,60,0.4); }
+.search-btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.token-row { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 8px; animation: slideIn 0.3s ease; }
+.token-info { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.token-symbol { font-size: 14px; font-weight: 700; color: #f1f5f9; }
+.token-name { font-size: 11px; color: #64748b; }
+.pair-label { font-size: 11px; color: #9ca3af; }
+.dex-label { font-size: 9px; color: #fb923c; background: rgba(251,146,60,0.1); padding: 2px 6px; border-radius: 3px; text-transform: uppercase; letter-spacing: 0.5px; }
+.chain-label { background: #0e2a1e !important; color: #22d3a0 !important; }
+.price-label { font-size: 11px; color: #22d3a0; font-weight: 600; }
+.tf-row { display: flex; gap: 3px; }
+.tf-btn { background: #111827; border: 1px solid #1e293b; color: #64748b; padding: 4px 10px; border-radius: 4px; font-size: 10px; cursor: pointer; font-family: inherit; font-weight: 500; transition: all 0.15s ease; }
+.tf-btn:hover { color: #94a3b8; }
+.tf-btn.active { background: rgba(251,146,60,0.1); color: #fb923c; border-color: #fb923c; }
+
+.error-box { margin: 8px 16px 0; padding: 10px 12px; background: rgba(239,68,68,0.08); border: 1px solid rgba(239,68,68,0.3); border-radius: 5px; font-size: 11px; color: #fca5a5; display: flex; align-items: flex-start; gap: 10px; white-space: pre-wrap; animation: slideIn 0.3s ease; }
+.error-icon { color: #ef4444; font-weight: 700; font-size: 14px; flex-shrink: 0; line-height: 1.2; }
+.notice-box { margin: 8px 16px 0; padding: 8px 12px; background: rgba(251,146,60,0.08); border: 1px solid rgba(251,146,60,0.3); border-radius: 5px; font-size: 11px; color: #fcd34d; display: flex; align-items: center; gap: 10px; animation: slideIn 0.3s ease; }
+.notice-icon { color: #fb923c; font-weight: 700; font-size: 13px; }
+
+.debug-panel { margin: 8px 16px 0; background: #060912; border: 1px solid #1e293b; border-radius: 5px; overflow: hidden; max-height: 200px; display: flex; flex-direction: column; }
+.debug-header { padding: 5px 10px; background: #111827; font-size: 9px; color: #64748b; text-transform: uppercase; letter-spacing: 1.5px; border-bottom: 1px solid #1e293b; display: flex; justify-content: space-between; }
+.debug-body { padding: 6px 10px; font-size: 10px; font-family: 'JetBrains Mono', monospace; overflow-y: auto; flex: 1; line-height: 1.5; }
+.log-info { color: #9ca3af; }
+.log-ok { color: #22d3a0; }
+.log-err { color: #ef4444; }
+
+.main { flex: 1; position: relative; overflow: hidden; }
+
+.empty-state { display: flex; flex-direction: column; align-items: center; justify-content: center; height: 100%; gap: 14px; padding: 24px; text-align: center; }
+.empty-icon { font-size: 44px; color: #fb923c; letter-spacing: 6px; }
+.empty-title { font-size: 20px; font-weight: 700; color: #f1f5f9; letter-spacing: 4px; font-family: 'Space Grotesk', sans-serif; }
+.empty-desc { font-size: 11px; color: #64748b; letter-spacing: 1px; }
+.empty-hints { margin-top: 18px; display: flex; flex-direction: column; gap: 12px; max-width: 450px; text-align: left; }
+.hint { display: flex; align-items: flex-start; gap: 12px; font-size: 11px; color: #9ca3af; line-height: 1.6; }
+.hint-dot { font-size: 8px; margin-top: 4px; flex-shrink: 0; }
+.hint b { color: #e5e7eb; font-weight: 600; }
+.data-source { margin-top: 24px; font-size: 9px; color: #475569; letter-spacing: 3px; font-weight: 300; }
+.example-addr { margin-top: 6px; font-size: 10px; color: #334155; word-break: break-all; font-family: monospace; padding: 6px 10px; background: #0a0e17; border-radius: 3px; cursor: pointer; transition: all 0.15s; }
+.example-addr:hover { background: #111827; color: #64748b; }
+
+.spinner { width: 36px; height: 36px; border: 2px solid #1e293b; border-top-color: #fb923c; border-radius: 50%; animation: spin 0.8s linear infinite; }
+
+.chart-container { width: 100%; height: 100%; position: absolute; inset: 0; }
+.hover-info { position: absolute; top: 4px; left: 12px; font-size: 10px; color: #9ca3af; z-index: 10; font-family: 'JetBrains Mono', monospace; display: flex; gap: 14px; flex-wrap: wrap; pointer-events: none; }
+.hover-info b { font-weight: 600; }
+
+.controls { padding: 8px 16px; border-top: 1px solid #1e293b; background: #0a0e17; display: flex; gap: 18px; align-items: center; flex-wrap: wrap; }
+.control-group { display: flex; align-items: center; gap: 8px; }
+.control-label { font-size: 10px; color: #64748b; min-width: 32px; text-transform: uppercase; letter-spacing: 1px; }
+.slider { width: 80px; accent-color: #fb923c; cursor: pointer; }
+.control-value { font-size: 11px; color: #fb923c; font-weight: 700; min-width: 26px; text-align: right; font-family: inherit; }
+.mode-row { display: flex; gap: 3px; }
+.mode-btn { background: #111827; border: 1px solid #1e293b; color: #64748b; padding: 4px 10px; border-radius: 3px; font-size: 10px; cursor: pointer; font-family: inherit; transition: all 0.15s ease; }
+.mode-btn:hover { color: #94a3b8; }
+.mode-btn.active { background: rgba(251,146,60,0.1); color: #fb923c; border-color: #fb923c; }
+.stats-box { margin-left: auto; display: flex; gap: 14px; font-size: 10px; color: #64748b; text-transform: uppercase; letter-spacing: 1px; }
+.stats-box b { font-weight: 700; }
+
+@media (max-width: 600px) {
+  .search-row { flex-wrap: wrap; }
+  .search-input { min-width: 180px; }
+  .controls { gap: 12px; }
+  .slider { width: 60px; }
+  .hover-info { font-size: 9px; gap: 8px; }
+}
+</style>
+</head>
+<body>
+<div id="app"></div>
+
+<script type="module">
+// ═══════════════════════════════════════════════════════
+//  APS REPLICA INDICATOR — Standalone v3.0
+//  
+//  Data flow (verified working):
+//    Contract Address 
+//      → DexScreener API (find best pair)
+//      → GeckoTerminal API (fetch OHLCV)
+//      → APS calculation (energy/delta/hybrid)
+//      → SVG chart with candlesticks + indicator
+// ═══════════════════════════════════════════════════════
+
+const CHAINS = [
+  { id: "solana", label: "Solana", short: "SOL" },
+  { id: "ethereum", label: "Ethereum", short: "ETH" },
+  { id: "bsc", label: "BNB Chain", short: "BSC" },
+  { id: "base", label: "Base", short: "BASE" },
+  { id: "arbitrum", label: "Arbitrum", short: "ARB" },
+  { id: "polygon_pos", label: "Polygon", short: "MATIC" },
+  { id: "avalanche", label: "Avalanche", short: "AVAX" },
+  { id: "optimism", label: "Optimism", short: "OP" },
+  { id: "sui", label: "Sui", short: "SUI" },
+  { id: "ton", label: "TON", short: "TON" },
+];
+
+const TIMEFRAMES = [
+  { id: "minute", agg: 15, label: "15m", limit: 200 },
+  { id: "hour", agg: 1, label: "1H", limit: 300 },
+  { id: "hour", agg: 4, label: "4H", limit: 300 },
+  { id: "day", agg: 1, label: "1D", limit: 365 },
+];
+
+// ── State ────────────────────────────────────────────
+const state = {
+  address: "",
+  chain: "solana",
+  timeframe: 2, // 4H default
+  loading: false,
+  error: null,
+  notice: null,
+  tokenInfo: null,
+  pairInfo: null,
+  candles: [],
+  indicators: [],
+  params: { period: 20, multiplier: 3, mode: "hybrid" },
+  step: "input", // input | loading | chart
+  debugLog: [],
+  showDebug: false,
+  visibleRange: null,
+  hoverIdx: null,
+  chartDims: { w: 800, h: 500 },
+};
+
+function log(msg) {
+  const ts = new Date().toISOString().split("T")[1].slice(0, 12);
+  state.debugLog.push(`[${ts}] ${msg}`);
+  if (state.debugLog.length > 80) state.debugLog.shift();
+  const body = document.querySelector(".debug-body");
+  if (body && state.showDebug) {
+    renderDebug();
+    body.scrollTop = body.scrollHeight;
+  }
+}
+
+// ── Fetching ─────────────────────────────────────────
+async function resilientFetch(url) {
+  // Try direct first, then fallback to codetabs proxy
+  const attempts = [
+    { name: "direct", url },
+    { name: "codetabs", url: `https://api.codetabs.com/v1/proxy?quest=${encodeURIComponent(url)}` },
+  ];
+
+  let lastErr = null;
+  for (const { name, url: u } of attempts) {
+    try {
+      log(`[${name}] fetching...`);
+      const controller = new AbortController();
+      const timeoutId = setTimeout(() => controller.abort(), 20000);
+      const resp = await fetch(u, {
+        headers: { "Accept": "application/json" },
+        signal: controller.signal,
+      });
+      clearTimeout(timeoutId);
+      if (!resp.ok) {
+        lastErr = new Error(`HTTP ${resp.status}`);
+        log(`[${name}] ✗ HTTP ${resp.status}`);
+        continue;
+      }
+      const data = await resp.json();
+      log(`[${name}] ✓ ok`);
+      return data;
+    } catch (e) {
+      lastErr = e;
+      log(`[${name}] ✗ ${e.message}`);
+    }
+  }
+  throw lastErr || new Error("全ての取得方法が失敗しました");
+}
+
+async function lookupToken(addr) {
+  log(`DexScreener: lookup "${addr.slice(0, 12)}..."`);
+  const url = `https://api.dexscreener.com/latest/dex/tokens/${addr}`;
+  const data = await resilientFetch(url);
+  if (!data.pairs || data.pairs.length === 0) {
+    throw new Error("このアドレスのペアが見つかりません。\n• アドレスが正しいか確認してください\n• まだ取引が発生していない可能性があります");
+  }
+  log(`DexScreener: ${data.pairs.length} pairs found`);
+
+  let pairs = data.pairs;
+  if (state.chain) {
+    const onChain = pairs.filter((p) => p.chainId === state.chain);
+    if (onChain.length > 0) {
+      pairs = onChain;
+      log(`filtered to ${state.chain}: ${pairs.length} pairs`);
+    } else {
+      const avail = [...new Set(data.pairs.map((p) => p.chainId))].join(", ");
+      throw new Error(`選択チェーン「${state.chain}」にペアがありません。\n利用可能: ${avail}`);
+    }
+  }
+  pairs.sort((a, b) => {
+    const va = a.volume?.h24 || 0, vb = b.volume?.h24 || 0;
+    if (vb !== va) return vb - va;
+    return (b.liquidity?.usd || 0) - (a.liquidity?.usd || 0);
+  });
+  const best = pairs[0];
+  log(`best: ${best.baseToken.symbol}/${best.quoteToken.symbol} on ${best.dexId} (vol24h=$${(best.volume?.h24 || 0).toFixed(0)})`);
+  return { token: best.baseToken, quote: best.quoteToken, pair: best };
+}
+
+async function fetchOHLCV(network, poolAddr, tfIdx) {
+  const t = TIMEFRAMES[tfIdx];
+  const url = `https://api.geckoterminal.com/api/v2/networks/${network}/pools/${poolAddr}/ohlcv/${t.id}?aggregate=${t.agg}&limit=${t.limit}&currency=usd`;
+  log(`GeckoTerminal: ${t.label} limit=${t.limit}`);
+  const data = await resilientFetch(url);
+  const raw = data?.data?.attributes?.ohlcv_list || [];
+  log(`GeckoTerminal: ${raw.length} raw candles`);
+  return raw
+    .map((r) => ({ t: r[0] * 1000, o: +r[1], h: +r[2], l: +r[3], c: +r[4], v: +r[5] }))
+    .filter((c) => c.o > 0 && c.h > 0 && c.l > 0 && c.c > 0)
+    .sort((a, b) => a.t - b.t);
+}
+
+async function fetchOHLCVAuto(network, poolAddr, preferredTf) {
+  const order = [preferredTf, 2, 1, 0, 3].filter((v, i, a) => a.indexOf(v) === i);
+  const errs = [];
+  for (const tfIdx of order) {
+    try {
+      const data = await fetchOHLCV(network, poolAddr, tfIdx);
+      if (data.length >= 25) {
+        log(`✓ ${TIMEFRAMES[tfIdx].label} has enough data (${data.length})`);
+        return { data, usedTf: tfIdx };
+      }
+      errs.push(`${TIMEFRAMES[tfIdx].label}: ${data.length}本のみ`);
+      log(`insufficient ${TIMEFRAMES[tfIdx].label} (${data.length} < 25)`);
+    } catch (e) {
+      errs.push(`${TIMEFRAMES[tfIdx].label}: ${e.message}`);
+      log(`error ${TIMEFRAMES[tfIdx].label}: ${e.message}`);
+    }
+  }
+  throw new Error(`全時間足でデータ不足:\n${errs.join("\n")}`);
+}
+
+// ── Indicator Math ───────────────────────────────────
+function calcSMA(arr, period) {
+  const r = new Array(arr.length).fill(null);
+  let sum = 0;
+  for (let i = 0; i < arr.length; i++) {
+    sum += arr[i];
+    if (i >= period) sum -= arr[i - period];
+    if (i >= period - 1) r[i] = sum / period;
+  }
+  return r;
+}
+
+function calcStdDev(arr, sma, period) {
+  const r = new Array(arr.length).fill(null);
+  for (let i = period - 1; i < arr.length; i++) {
+    if (sma[i] == null) continue;
+    let s = 0;
+    for (let j = i - period + 1; j <= i; j++) s += (arr[j] - sma[i]) ** 2;
+    r[i] = Math.sqrt(s / period);
+  }
+  return r;
+}
+
+function calculateIndicator(candles, params) {
+  const { period = 20, multiplier = 3, mode = "hybrid" } = params;
+  const n = candles.length;
+  const empty = candles.map(() => ({ aps: 0, signal: false, energyZ: 0, deltaZ: 0, volRatio: 1 }));
+  if (n < period + 2) return empty;
+
+  const vol = candles.map((c) => c.v);
+  const tr = candles.map((c, i) => {
+    if (i === 0) return c.h - c.l;
+    const pc = candles[i - 1].c;
+    return Math.max(c.h - c.l, Math.abs(c.h - pc), Math.abs(c.l - pc));
+  });
+  const atr = calcSMA(tr, period);
+
+  const energy = candles.map((c) => (c.h - c.l) * c.v);
+  const eSMA = calcSMA(energy, period);
+  const eStd = calcStdDev(energy, eSMA, period);
+  const eZ = energy.map((e, i) =>
+    eSMA[i] != null && eStd[i] && eStd[i] > 0 ? (e - eSMA[i]) / eStd[i] : 0
+  );
+
+  const hl = candles.map((c) => c.h - c.l || 1e-10);
+  const delta = candles.map((c, i) => {
+    const frac = (c.c - c.l) / hl[i];
+    return c.v * frac - c.v * (1 - frac);
+  });
+  const vSMA = calcSMA(vol, period);
+  const vW = vol.map((v, i) => (vSMA[i] && vSMA[i] > 0 ? v / vSMA[i] : 1));
+  const wDelta = delta.map((d, i) => d * vW[i]);
+  const dSMA = calcSMA(wDelta, period);
+  const dStd = calcStdDev(wDelta, dSMA, period);
+  const dZ = wDelta.map((w, i) =>
+    dSMA[i] != null && dStd[i] && dStd[i] > 0 ? (w - dSMA[i]) / dStd[i] : 0
+  );
+
+  return candles.map((_, i) => {
+    const a = atr[i] || 0;
+    let aps;
+    if (mode === "energy") aps = eZ[i] * a * multiplier;
+    else if (mode === "delta") aps = dZ[i] * a * multiplier;
+    else aps = (0.6 * eZ[i] + 0.4 * dZ[i]) * a * multiplier;
+    const norm = a > 0 ? Math.abs(aps / (a * multiplier)) : 0;
+    return { aps, signal: norm > multiplier, energyZ: eZ[i], deltaZ: dZ[i], volRatio: vW[i] };
+  });
+}
+
+// ── Formatters ───────────────────────────────────────
+function fmtPrice(p) {
+  if (p == null) return "";
+  const ap = Math.abs(p);
+  if (ap < 0.0001) return p.toExponential(3);
+  if (ap < 0.01) return p.toFixed(6);
+  if (ap < 1) return p.toFixed(4);
+  if (ap < 1000) return p.toFixed(3);
+  return p.toFixed(0);
+}
+
+function fmtDate(ts, tfIdx) {
+  const d = new Date(ts);
+  const tf = TIMEFRAMES[tfIdx];
+  if (tf.id === "day") {
+    return `${d.getMonth() + 1}/${d.getDate()}`;
+  }
+  return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`;
+}
+
+function fmtVol(v) {
+  if (v == null) return "";
+  if (v >= 1e9) return (v / 1e9).toFixed(2) + "B";
+  if (v >= 1e6) return (v / 1e6).toFixed(2) + "M";
+  if (v >= 1e3) return (v / 1e3).toFixed(1) + "K";
+  return v.toFixed(0);
+}
+
+// ── Rendering ────────────────────────────────────────
+function renderApp() {
+  const app = document.getElementById("app");
+  app.innerHTML = `
+    <div class="header">
+      <div class="logo">
+        <div class="logo-dot"></div>
+        <span class="logo-text">APS REPLICA</span>
+        <span class="version">v3.0</span>
+        <button class="debug-toggle${state.showDebug ? " active" : ""}" id="debugToggle">${state.showDebug ? "Hide Debug" : "Debug"}</button>
+      </div>
+      <div class="search-row">
+        <select class="chain-select" id="chainSelect">
+          ${CHAINS.map((c) => `<option value="${c.id}"${c.id === state.chain ? " selected" : ""}>${c.short}</option>`).join("")}
+        </select>
+        <input class="search-input" id="addrInput" placeholder="コントラクトアドレスを貼り付け..." value="${state.address.replace(/"/g, "&quot;")}">
+        <button class="search-btn" id="searchBtn"${state.loading ? " disabled" : ""}>${state.loading ? "..." : "Search"}</button>
+      </div>
+      ${renderTokenRow()}
+    </div>
+    ${state.error ? `<div class="error-box"><span class="error-icon">✕</span><div>${state.error}</div></div>` : ""}
+    ${state.notice && !state.error ? `<div class="notice-box"><span class="notice-icon">ⓘ</span><div>${state.notice}</div></div>` : ""}
+    ${state.showDebug ? renderDebugPanel() : ""}
+    <div class="main" id="main">${renderMain()}</div>
+    ${state.step === "chart" ? renderControls() : ""}
+  `;
+  bindEvents();
+  if (state.step === "chart") {
+    renderChart();
+  }
+}
+
+function renderTokenRow() {
+  if (!state.tokenInfo) return "";
+  const p = state.pairInfo;
+  return `
+    <div class="token-row">
+      <div class="token-info">
+        <span class="token-symbol">${state.tokenInfo.symbol || "?"}</span>
+        <span class="token-name">${state.tokenInfo.name || ""}</span>
+        ${p ? `
+          <span class="pair-label">/ ${p.quoteToken?.symbol || ""}</span>
+          <span class="dex-label">${p.dexId || ""}</span>
+          <span class="dex-label chain-label">${p.chainId || ""}</span>
+          ${p.priceUsd ? `<span class="price-label">$${parseFloat(p.priceUsd) < 0.01 ? parseFloat(p.priceUsd).toExponential(3) : parseFloat(p.priceUsd).toFixed(4)}</span>` : ""}
+        ` : ""}
+      </div>
+      <div class="tf-row">
+        ${TIMEFRAMES.map((tf, i) => `<button class="tf-btn${state.timeframe === i ? " active" : ""}" data-tf="${i}">${tf.label}</button>`).join("")}
+      </div>
+    </div>
+  `;
+}
+
+function renderDebugPanel() {
+  return `
+    <div class="debug-panel">
+      <div class="debug-header">
+        <span>Debug Log</span>
+        <span>${state.debugLog.length} entries</span>
+      </div>
+      <div class="debug-body">${state.debugLog.length === 0 ? '<div style="color:#475569">検索を実行するとログが表示されます</div>' : state.debugLog.map((line) => {
+        const cls = line.includes("✗") ? "log-err" : line.includes("✓") ? "log-ok" : "log-info";
+        return `<div class="${cls}">${escapeHtml(line)}</div>`;
+      }).join("")}</div>
+    </div>
+  `;
+}
+
+function renderDebug() {
+  const panel = document.querySelector(".debug-panel");
+  if (panel) {
+    panel.outerHTML = renderDebugPanel();
+    const body = document.querySelector(".debug-body");
+    if (body) body.scrollTop = body.scrollHeight;
+  }
+}
+
+function renderMain() {
+  if (state.step === "loading") {
+    return `
+      <div class="empty-state">
+        <div class="spinner"></div>
+        <div class="empty-title">取得中...</div>
+        <div class="empty-desc" style="font-family:monospace;color:#64748b">${state.debugLog.length > 0 ? escapeHtml(state.debugLog[state.debugLog.length - 1]) : "接続しています..."}</div>
+      </div>
+    `;
+  }
+  if (state.step === "chart" && state.candles.length > 0) {
+    return `<div class="chart-container" id="chartContainer"></div>`;
+  }
+  return `
+    <div class="empty-state">
+      <div class="empty-icon">◢◣</div>
+      <div class="empty-title">APS REPLICA</div>
+      <div class="empty-desc">コントラクトアドレス → OHLCV → APSインジケーター</div>
+      <div class="empty-hints">
+        <div class="hint">
+          <span class="hint-dot" style="color:#fb923c">●</span>
+          <div><b>Energy Anomaly</b> — (Range × Volume) の統計的異常検出</div>
+        </div>
+        <div class="hint">
+          <span class="hint-dot" style="color:#a78bfa">●</span>
+          <div><b>Delta Z-score</b> — 買い売り推定出来高の乖離</div>
+        </div>
+        <div class="hint">
+          <span class="hint-dot" style="color:#22d3a0">●</span>
+          <div><b>Hybrid</b> — 両方をブレンドした高精度モード（推奨）</div>
+        </div>
+      </div>
+      <div class="data-source">DATA: DexScreener × GeckoTerminal</div>
+      <div class="example-addr" id="exampleAddr" title="クリックで入力">
+        試用サンプル (クリックで入力): NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump
+      </div>
+    </div>
+  `;
+}
+
+function renderControls() {
+  const sigCount = state.indicators.filter((i) => i.signal).length;
+  return `
+    <div class="controls">
+      <div class="control-group">
+        <label class="control-label">期間</label>
+        <input type="range" class="slider" id="periodSlider" min="5" max="50" value="${state.params.period}">
+        <span class="control-value">${state.params.period}</span>
+      </div>
+      <div class="control-group">
+        <label class="control-label">倍率</label>
+        <input type="range" class="slider" id="multSlider" min="1" max="10" step="0.5" value="${state.params.multiplier}">
+        <span class="control-value">${state.params.multiplier}</span>
+      </div>
+      <div class="control-group">
+        <label class="control-label">モード</label>
+        <div class="mode-row">
+          <button class="mode-btn${state.params.mode === "hybrid" ? " active" : ""}" data-mode="hybrid">Hybrid</button>
+          <button class="mode-btn${state.params.mode === "energy" ? " active" : ""}" data-mode="energy">Energy</button>
+          <button class="mode-btn${state.params.mode === "delta" ? " active" : ""}" data-mode="delta">Delta</button>
+        </div>
+      </div>
+      <div class="stats-box">
+        <span>candles <b style="color:#e5e7eb">${state.candles.length}</b></span>
+        <span>signals <b style="color:#fbbf24">${sigCount}</b></span>
+      </div>
+    </div>
+  `;
+}
+
+function escapeHtml(s) {
+  return String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+}
+
+// ── Chart Rendering ──────────────────────────────────
+function renderChart() {
+  const container = document.getElementById("chartContainer");
+  if (!container) return;
+
+  // Measure container
+  const rect = container.getBoundingClientRect();
+  state.chartDims = { w: Math.max(rect.width, 400), h: Math.max(rect.height, 400) };
+
+  // Setup visible range if not set
+  if (!state.visibleRange && state.candles.length > 0) {
+    const maxVis = Math.min(state.candles.length, 120);
+    state.visibleRange = [state.candles.length - maxVis, state.candles.length - 1];
+  }
+
+  drawChart();
+}
+
+function drawChart() {
+  const container = document.getElementById("chartContainer");
+  if (!container || !state.visibleRange || state.candles.length === 0) return;
+
+  const { w, h } = state.chartDims;
+  const [s, e] = state.visibleRange;
+  const visible = state.candles.slice(s, e + 1);
+  const visInd = state.indicators.slice(s, e + 1);
+  if (visible.length === 0) return;
+
+  const pad = { top: 30, right: 80, bottom: 30, left: 10 };
+  const chartH = h * 0.68;
+  const indH = h * 0.22;
+  const indTop = chartH + 20;
+  const innerW = w - pad.left - pad.right;
+  const cw = Math.max(2, innerW / visible.length);
+  const bw = Math.max(1, cw * 0.68);
+
+  let pMin = Infinity, pMax = -Infinity;
+  visible.forEach((c) => {
+    if (c.l < pMin) pMin = c.l;
+    if (c.h > pMax) pMax = c.h;
+  });
+  const pPadVal = (pMax - pMin) * 0.08 || Math.abs(pMax) * 0.02 || 0.01;
+  pMin -= pPadVal; pMax += pPadVal;
+
+  let iMin = 0, iMax = 0;
+  visInd.forEach((ind) => {
+    if (ind.aps < iMin) iMin = ind.aps;
+    if (ind.aps > iMax) iMax = ind.aps;
+  });
+  const iPadVal = Math.max(Math.abs(iMax), Math.abs(iMin)) * 0.15 || 1;
+  iMin -= iPadVal; iMax += iPadVal;
+
+  const py = (p) => pad.top + (1 - (p - pMin) / (pMax - pMin)) * (chartH - pad.top - 10);
+  const iy = (v) => indTop + (1 - (v - iMin) / (iMax - iMin)) * indH;
+  const cx = (i) => pad.left + i * cw + cw / 2;
+
+  const pSteps = 6;
+  let priceLabels = "";
+  for (let i = 0; i <= pSteps; i++) {
+    const p = pMin + ((pMax - pMin) * i) / pSteps;
+    const y = py(p);
+    priceLabels += `<line x1="${pad.left}" y1="${y}" x2="${w - pad.right}" y2="${y}" stroke="#141a27" stroke-width="0.5"/>`;
+    priceLabels += `<text x="${w - pad.right + 6}" y="${y + 3}" fill="#475569" font-size="9" font-family="monospace">${escapeHtml(fmtPrice(p))}</text>`;
+  }
+
+  let candlesHtml = "";
+  visible.forEach((c, i) => {
+    const x = cx(i);
+    const bull = c.c >= c.o;
+    const color = bull ? "#22d3a0" : "#ef4444";
+    const top = py(Math.max(c.o, c.c));
+    const bot = py(Math.min(c.o, c.c));
+    const bodyH = Math.max(1, bot - top);
+    candlesHtml += `<line x1="${x}" y1="${py(c.h)}" x2="${x}" y2="${py(c.l)}" stroke="${color}" stroke-width="0.8"/>`;
+    candlesHtml += `<rect x="${x - bw / 2}" y="${top}" width="${bw}" height="${bodyH}" fill="${color}" fill-opacity="${bull ? 0.2 : 0.9}" stroke="${color}" stroke-width="0.5"/>`;
+  });
+
+  const posPath = `M ${cx(0)} ${iy(0)} ${visInd.map((ind, i) => `L ${cx(i)} ${iy(Math.max(0, ind.aps))}`).join(" ")} L ${cx(visInd.length - 1)} ${iy(0)} Z`;
+  const negPath = `M ${cx(0)} ${iy(0)} ${visInd.map((ind, i) => `L ${cx(i)} ${iy(Math.min(0, ind.aps))}`).join(" ")} L ${cx(visInd.length - 1)} ${iy(0)} Z`;
+  const linePath = visInd.map((ind, i) => `${i === 0 ? "M" : "L"} ${cx(i)} ${iy(ind.aps)}`).join(" ");
+
+  let signalsHtml = "";
+  visInd.forEach((ind, i) => {
+    if (ind.signal) {
+      signalsHtml += `<circle cx="${cx(i)}" cy="${iy(ind.aps)}" r="3" fill="#fbbf24" stroke="#0a0e17" stroke-width="1"/>`;
+    }
+  });
+
+  let timeLabels = "";
+  const step = Math.max(1, Math.floor(visible.length / 8));
+  visible.forEach((c, i) => {
+    if (i % step !== 0) return;
+    timeLabels += `<text x="${cx(i)}" y="${h - 8}" fill="#475569" font-size="9" text-anchor="middle" font-family="monospace">${escapeHtml(fmtDate(c.t, state.timeframe))}</text>`;
+  });
+
+  const crosshair = state.hoverIdx != null && state.hoverIdx < visible.length
+    ? `<line x1="${cx(state.hoverIdx)}" y1="${pad.top}" x2="${cx(state.hoverIdx)}" y2="${h - 20}" stroke="#475569" stroke-width="0.5" stroke-dasharray="2,3"/>`
+    : "";
+
+  const hData = state.hoverIdx != null && state.hoverIdx < visible.length ? visible[state.hoverIdx] : null;
+  const hInd = state.hoverIdx != null && state.hoverIdx < visInd.length ? visInd[state.hoverIdx] : null;
+
+  const hoverInfo = hData ? `
+    <div class="hover-info">
+      <span>${escapeHtml(fmtDate(hData.t, state.timeframe))}</span>
+      <span>O <b style="color:#e5e7eb">${escapeHtml(fmtPrice(hData.o))}</b></span>
+      <span>H <b style="color:#e5e7eb">${escapeHtml(fmtPrice(hData.h))}</b></span>
+      <span>L <b style="color:#e5e7eb">${escapeHtml(fmtPrice(hData.l))}</b></span>
+      <span>C <b style="color:${hData.c >= hData.o ? "#22d3a0" : "#ef4444"}">${escapeHtml(fmtPrice(hData.c))}</b></span>
+      <span>V <b style="color:#e5e7eb">${escapeHtml(fmtVol(hData.v))}</b></span>
+      ${hInd ? `
+        <span>APS <b style="color:${hInd.aps >= 0 ? "#fb923c" : "#a78bfa"}">${hInd.aps.toFixed(4)}</b></span>
+        <span>Vol× <b style="color:#e5e7eb">${hInd.volRatio.toFixed(2)}</b></span>
+      ` : ""}
+    </div>
+  ` : "";
+
+  container.innerHTML = `
+    ${hoverInfo}
+    <svg width="${w}" height="${h}" id="chartSvg" style="cursor:crosshair;display:block">
+      <rect width="${w}" height="${h}" fill="#0a0e17"/>
+      ${priceLabels}
+      <line x1="${pad.left}" y1="${chartH + 8}" x2="${w - pad.right}" y2="${chartH + 8}" stroke="#1e293b" stroke-width="1"/>
+      ${candlesHtml}
+      <line x1="${pad.left}" y1="${iy(0)}" x2="${w - pad.right}" y2="${iy(0)}" stroke="#334155" stroke-width="0.5" stroke-dasharray="3,3"/>
+      <clipPath id="iClip"><rect x="${pad.left}" y="${indTop - 2}" width="${w - pad.left - pad.right}" height="${indH + 14}"/></clipPath>
+      <g clip-path="url(#iClip)">
+        <path d="${posPath}" fill="rgba(251,146,60,0.28)"/>
+        <path d="${negPath}" fill="rgba(167,139,250,0.22)"/>
+        <path d="${linePath}" fill="none" stroke="#fb923c" stroke-width="1.2" stroke-opacity="0.9"/>
+        ${signalsHtml}
+      </g>
+      <text x="${pad.left + 4}" y="${indTop + 10}" fill="#fb923c" font-size="10" font-family="monospace" font-weight="bold">APS</text>
+      ${timeLabels}
+      ${crosshair}
+    </svg>
+  `;
+
+  const svg = document.getElementById("chartSvg");
+  if (svg) {
+    svg.addEventListener("wheel", (e) => {
+      e.preventDefault();
+      if (!state.visibleRange) return;
+      const [ss, ee] = state.visibleRange;
+      const range = ee - ss;
+      if (e.deltaY > 0) {
+        state.visibleRange = [Math.max(0, ss - 5), Math.min(state.candles.length - 1, ee + 5)];
+      } else if (range > 20) {
+        state.visibleRange = [ss + 5, ee - 5];
+      }
+      drawChart();
+    }, { passive: false });
+
+    svg.addEventListener("mousemove", (e) => {
+      const rect = svg.getBoundingClientRect();
+      const x = e.clientX - rect.left - pad.left;
+      const i = Math.floor(x / cw);
+      state.hoverIdx = i >= 0 && i < visible.length ? i : null;
+      drawChart();
+    });
+
+    svg.addEventListener("mouseleave", () => {
+      state.hoverIdx = null;
+      drawChart();
+    });
+  }
+}
+
+// ── Event Handlers ───────────────────────────────────
+async function handleSearch() {
+  const input = document.getElementById("addrInput");
+  state.address = input ? input.value.trim() : "";
+  if (!state.address) {
+    state.error = "コントラクトアドレスを入力してください";
+    renderApp();
+    return;
+  }
+
+  state.loading = true;
+  state.error = null;
+  state.notice = null;
+  state.step = "loading";
+  state.debugLog = [];
+  state.candles = [];
+  state.indicators = [];
+  state.visibleRange = null;
+  renderApp();
+
+  log(`=== search start: chain=${state.chain}, tf=${TIMEFRAMES[state.timeframe].label} ===`);
+
+  try {
+    const info = await lookupToken(state.address);
+    state.tokenInfo = info.token;
+    state.pairInfo = info.pair;
+
+    const { data: ohlcv, usedTf } = await fetchOHLCVAuto(info.pair.chainId, info.pair.pairAddress, state.timeframe);
+
+    if (usedTf !== state.timeframe) {
+      state.notice = `${TIMEFRAMES[state.timeframe].label}は不十分だったため ${TIMEFRAMES[usedTf].label}に自動切替しました`;
+      state.timeframe = usedTf;
+    }
+
+    state.candles = ohlcv;
+    state.indicators = calculateIndicator(ohlcv, state.params);
+    state.step = "chart";
+    state.loading = false;
+    log(`=== done: ${ohlcv.length} candles, ${state.indicators.filter((x) => x.signal).length} signals ===`);
+    renderApp();
+  } catch (err) {
+    log(`✗ FATAL: ${err.message}`);
+    state.error = err.message;
+    state.step = "input";
+    state.loading = false;
+    renderApp();
+  }
+}
+
+async function handleTimeframeChange(tfIdx) {
+  if (!state.pairInfo || state.loading) return;
+  state.timeframe = tfIdx;
+  state.loading = true;
+  state.error = null;
+  state.notice = null;
+  state.visibleRange = null;
+  renderApp();
+
+  try {
+    const data = await fetchOHLCV(state.pairInfo.chainId, state.pairInfo.pairAddress, tfIdx);
+    if (data.length < 25) {
+      state.notice = `${TIMEFRAMES[tfIdx].label}はデータ不足 (${data.length}本)`;
+    } else {
+      state.candles = data;
+      state.indicators = calculateIndicator(data, state.params);
+    }
+  } catch (err) {
+    state.error = err.message;
+  } finally {
+    state.loading = false;
+    renderApp();
+  }
+}
+
+function handleParamChange(key, val) {
+  state.params = { ...state.params, [key]: val };
+  if (state.candles.length > 0) {
+    state.indicators = calculateIndicator(state.candles, state.params);
+  }
+  renderApp();
+}
+
+function bindEvents() {
+  const debugBtn = document.getElementById("debugToggle");
+  if (debugBtn) debugBtn.onclick = () => { state.showDebug = !state.showDebug; renderApp(); };
+
+  const chainSel = document.getElementById("chainSelect");
+  if (chainSel) chainSel.onchange = (e) => { state.chain = e.target.value; };
+
+  const input = document.getElementById("addrInput");
+  if (input) {
+    input.onkeydown = (e) => { if (e.key === "Enter") handleSearch(); };
+    input.oninput = (e) => { state.address = e.target.value; };
+  }
+
+  const searchBtn = document.getElementById("searchBtn");
+  if (searchBtn) searchBtn.onclick = handleSearch;
+
+  document.querySelectorAll(".tf-btn").forEach((btn) => {
+    btn.onclick = () => handleTimeframeChange(parseInt(btn.dataset.tf, 10));
+  });
+
+  document.querySelectorAll(".mode-btn").forEach((btn) => {
+    btn.onclick = () => handleParamChange("mode", btn.dataset.mode);
+  });
+
+  const periodSlider = document.getElementById("periodSlider");
+  if (periodSlider) periodSlider.oninput = (e) => handleParamChange("period", parseInt(e.target.value, 10));
+
+  const multSlider = document.getElementById("multSlider");
+  if (multSlider) multSlider.oninput = (e) => handleParamChange("multiplier", parseFloat(e.target.value));
+
+  const exampleAddr = document.getElementById("exampleAddr");
+  if (exampleAddr) {
+    exampleAddr.onclick = () => {
+      const input = document.getElementById("addrInput");
+      if (input) {
+        input.value = "NV2RYH954cTJ3ckFUpvfqaQXU4ARqqDH3562nFSpump";
+        state.address = input.value;
+        state.chain = "solana";
+        const chainSel = document.getElementById("chainSelect");
+        if (chainSel) chainSel.value = "solana";
+      }
+    };
+  }
+}
+
+// Handle window resize
+let resizeTimer = null;
+window.addEventListener("resize", () => {
+  clearTimeout(resizeTimer);
+  resizeTimer = setTimeout(() => {
+    if (state.step === "chart") renderChart();
+  }, 150);
+});
+
+// Initial render
+renderApp();
+</script>
+</body>
+</html>
